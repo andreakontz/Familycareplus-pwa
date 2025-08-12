@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no" />
+<title>FamilyCare+ — Single-file PWA</title>
+
+<!-- Manifest/Service Worker θα μπουν inline (λειτουργεί offline, «Προσθήκη στην αρχική οθόνη») -->
+<link rel="manifest" href="data:application/manifest+json,{}">
+<meta name="theme-color" content="#0ea5e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+<style>
+  :root{--bg:#f6f8fb;--card:#fff;--muted:#667085;--brand:#0ea5e9;--wmOpacity:.6}
+  html,body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  #app{min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:900px;margin:0 auto;padding:12px 10px 72px;position:relative;z-index:1}
+  .btn{padding:12px 16px;border-radius:12px;border:1px solid #d0d5dd;background:#fff;font-size:16px;cursor:pointer}
+  .btn.solid{background:var(--brand);color:#fff;border:none}
+  .card{background:var(--card);border:1px solid #e5e7eb;border-radius:16px;padding:12px}
+  .label{font-size:12px;color:var(--muted);margin:6px 0 2px}
+  input,select,textarea{width:100%;border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fff;font-size:15px}
+  textarea{min-height:88px}
+  .landing{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+  .landing .logo{width:min(240px,62vmin);height:min(240px,62vmin);border-radius:20px;object-fit:contain;border:none;box-shadow:none}
+  .landing .subtitle{color:#334155;font-weight:600}
+  .landing-actions{position:fixed;left:0;right:0;bottom:max(16px, env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;padding:0 12px;z-index:1}
+  .wm{position:fixed;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;z-index:0}
+  .wm img{max-width:70vmin;max-height:70vmin;opacity:var(--wmOpacity);filter:grayscale(20%)}
+  .top{position:sticky;top:0;background:#ffffffcc;backdrop-filter:blur(8px);border-bottom:1px solid #e5e7eb;display:none;z-index:1000}
+  .top .inner{max-width:900px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:8px 10px}
+  .top .inner img{width:28px;height:28px;border-radius:6px;border:1px solid #e5e7eb;object-fit:cover}
+  .plus{color:#0284c7}
+  .footer{position:fixed;left:0;right:0;bottom:0;padding:10px 12px;font-size:12px;color:#667085;background:linear-gradient(180deg,transparent,rgba(0,0,0,.03));z-index:1}
+  .hamb{margin-left:auto;border:1px solid #d0d5dd;border-radius:10px;background:#fff;width:38px;height:38px;display:grid;place-items:center}
+  .drawer{position:fixed;inset:0 30% 0 0;background:#fff;max-width:320px;border-right:1px solid #e5e7eb;transform:translateX(-100%);transition:transform .25s ease;z-index:1100;box-shadow:2px 0 20px rgba(0,0,0,.08)}
+  .drawer.open{transform:translateX(0)}
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:1050}
+  .backdrop.show{opacity:1;pointer-events:auto}
+  .menu{padding:14px}
+  .menu h3{margin:10px 6px 8px;font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.08em}
+  .menu button{width:100%;text-align:left;margin:4px 0;padding:10px;border-radius:10px;border:1px solid #e5e7eb;background:#fff}
+  .menu .menu-logo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .menu .menu-logo img{width:44px;height:44px;border-radius:10px;border:1px solid #e5e7eb;object-fit:cover}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .listrow{border-top:1px solid #e5e7eb;padding-top:8px;margin-top:8px}
+  .muted{color:#667085}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Υδατογράφημα -->
+  <div class="wm" aria-hidden="true"><img id="wm" alt=""></div>
+
+  <!-- Top bar (κρύβεται πριν το login) -->
+  <div class="top" id="top">
+    <div class="inner">
+      <img id="toplogo" alt="logo">
+      <h1 style="margin:0;font-size:18px;font-weight:800">FamilyCare<span class="plus">+</span></h1>
+      <button id="menuBtn" class="hamb" aria-label="Μενού">☰</button>
+    </div>
+  </div>
+
+  <!-- Drawer -->
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="menu">
+      <div class="menu-logo">
+        <img id="menulogo" alt="logo">
+        <div>
+          <div class="brand" style="font-weight:700">FamilyCare+</div>
+          <div class="tag" style="font-size:12px;color:#64748b">Η Υγεία, στην Οικογένεια.</div>
+        </div>
+      </div>
+      <h3>Πλοήγηση</h3>
+      <button data-tab="start">Αρχική</button>
+      <button data-tab="members">Μέλη</button>
+      <button data-tab="child">Παιδί</button>
+      <button data-tab="adult">Ενήλικας</button>
+      <button data-tab="reminders">Υπενθυμίσεις</button>
+      <button data-tab="pharmacy">Φαρμακείο Εκτέλ.</button>
+      <button data-tab="home">Home Pharmacy</button>
+      <button data-tab="settings">Ρυθμίσεις</button>
+      <div style="height:12px"></div>
+      <button id="logoutBtn">Αποσύνδεση</button>
+    </div>
+  </aside>
+  <div id="backdrop" class="backdrop"></div>
+
+  <!-- Viewport -->
+  <main id="view" class="wrap"></main>
+
+  <footer class="footer">FamilyCare+ • Single-file PWA • Offline ready</footer>
+</div>
+
+<script>
+/* ===== PWA inline (manifest + service worker) ===== */
+const PNG1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAr8B0o7gYIEAAAAASUVORK5CYII=";
+const MANIFEST = {
+  name: "FamilyCare+ Mobile",
+  short_name: "FamilyCare+",
+  start_url: "./?single=1",
+  scope: "./",
+  display: "standalone",
+  background_color: "#f6f8fb",
+  theme_color: "#0ea5e9
